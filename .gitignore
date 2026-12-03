@@ -1,0 +1,13 @@
+.env
+*.pyc
+__pycache__/
+venv/
+env/
+.venv/
+db.sqlite3
+*.log
+staticfiles/
+.idea/
+.vscode/
+.pytest_cache/
+.ruff_cache/

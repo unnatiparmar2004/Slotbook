@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Venue Slots - SlotBook{% endblock %}
+
+{% block content %}
+<div id="venue-info-box" class="card" style="margin-bottom: 1.5rem;">
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <span id="venue-category-badge" class="venue-category">Venue</span>
+      <h1 id="venue-title" style="font-size: 1.75rem; font-weight: 700;">Loading Venue...</h1>
+      <p id="venue-location" style="color: var(--text-muted); margin-top: 0.25rem;">📍 -</p>
+    </div>
+    <div style="text-align: right;">
+      <div id="venue-rate" style="font-size: 1.5rem; font-weight: 800; color: var(--text-main);">₹-</div>
+      <span style="font-size: 0.8rem; color: var(--text-muted);">base slot rate</span>
+    </div>
+  </div>
+</div>
+
+<!-- Date Picker & Live Indicator -->
+<div class="card">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <label for="slot-date-picker" style="font-weight: 600; font-size: 0.95rem;">Select Date:</label>
+      <input type="date" id="slot-date-picker" class="form-control" style="width: auto;">
+    </div>
+    <div style="display: flex; align-items: center; gap: 1rem; font-size: 0.825rem;">
+      <span style="display: flex; align-items: center; gap: 0.35rem;">
+        <span style="width: 10px; height: 10px; background: var(--color-available); border-radius: 50%;"></span> Available
+      </span>
+      <span style="display: flex; align-items: center; gap: 0.35rem;">
+        <span style="width: 10px; height: 10px; background: var(--color-held); border-radius: 50%;"></span> Held
+      </span>
+      <span style="display: flex; align-items: center; gap: 0.35rem;">
+        <span style="width: 10px; height: 10px; background: var(--color-booked); border-radius: 50%;"></span> Booked
+      </span>
+      <span id="live-indicator" style="color: var(--text-muted); margin-left: 0.5rem;">⏱️ Live polling (5s)</span>
+    </div>
+  </div>
+</div>
+
+<!-- Error Alert -->
+<div id="slot-booking-alert" class="alert alert-danger" style="display: none;"></div>
+
+<!-- Slots Grid Container -->
+<div class="card">
+  <h2 class="card-title">Available Slots</h2>
+  <div id="slots-loading" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+    Fetching live slots...
+  </div>
+  <div id="slots-empty" style="text-align: center; padding: 2rem; color: var(--text-muted); display: none;">
+    No slots configured for this date.
+  </div>
+  <div id="slots-grid" class="slot-grid"></div>
+</div>
+
+<!-- Hidden venue ID data holder -->
+<div id="venue-meta" data-venue-id="{{ venue_id }}"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/venue_detail.js"></script>
+{% endblock %}
+

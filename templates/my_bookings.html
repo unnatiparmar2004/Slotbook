@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}My Bookings - SlotBook{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+  <h1 style="font-size: 1.85rem; font-weight: 700;">My Bookings</h1>
+  <p style="color: var(--text-muted);">View reservation history, track active holds, and manage payments.</p>
+</div>
+
+<div id="bookings-alert" class="alert alert-danger" style="display: none;"></div>
+
+<div class="card">
+  <div id="bookings-loading" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+    Loading your bookings...
+  </div>
+
+  <div id="bookings-empty" style="text-align: center; padding: 2rem; color: var(--text-muted); display: none;">
+    You haven't made any bookings yet. <a href="/" style="color: var(--accent);">Browse venues</a> to get started.
+  </div>
+
+  <div class="table-responsive">
+    <table id="bookings-table" class="table" style="display: none;">
+      <thead>
+        <tr>
+          <th>Booking ID</th>
+          <th>Venue & Slot Time</th>
+          <th>Rate</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="bookings-tbody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/my_bookings.js"></script>
+{% endblock %}
+

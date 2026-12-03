@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Explore Venues - SlotBook{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+  <h1 style="font-size: 1.85rem; font-weight: 700; margin-bottom: 0.5rem;">Book Venues & Fields</h1>
+  <p style="color: var(--text-muted);">Find and reserve verified sports turfs, health clinics, and salon appointments.</p>
+</div>
+
+<!-- Search & Filters -->
+<div class="card">
+  <form id="venues-filter-form" class="form-row" style="align-items: flex-end;">
+    <div class="form-group" style="flex: 2; margin-bottom: 0;">
+      <label class="form-label" for="filter-search">Search Name or Location</label>
+      <input type="text" id="filter-search" class="form-control" placeholder="e.g. Downtown Turf">
+    </div>
+
+    <div class="form-group" style="flex: 1; margin-bottom: 0;">
+      <label class="form-label" for="filter-category">Category</label>
+      <select id="filter-category" class="form-control">
+        <option value="">All Categories</option>
+        <option value="Turf">Turf</option>
+        <option value="Clinic">Clinic</option>
+        <option value="Salon">Salon</option>
+      </select>
+    </div>
+
+    <div class="form-group" style="flex: 1; margin-bottom: 0;">
+      <label class="form-label" for="filter-max-price">Max Price (₹)</label>
+      <input type="number" id="filter-max-price" class="form-control" placeholder="Any" min="0">
+    </div>
+
+    <div style="margin-bottom: 0;">
+      <button type="submit" class="btn btn-primary">Apply Filters</button>
+    </div>
+  </form>
+</div>
+
+<!-- Venues Listing Container -->
+<div id="venues-loading" style="text-align: center; padding: 3rem; color: var(--text-muted); display: none;">
+  Loading venues...
+</div>
+
+<div id="venues-empty" style="text-align: center; padding: 3rem; color: var(--text-muted); display: none;">
+  No venues found matching your criteria.
+</div>
+
+<div id="venues-container" class="venues-grid"></div>
+
+<!-- Pagination Controls -->
+<div id="pagination-controls" style="display: flex; justify-content: center; gap: 1rem; margin-top: 2rem;">
+  <button id="prev-page-btn" class="btn btn-secondary btn-sm" disabled>&larr; Previous</button>
+  <span id="page-indicator" style="font-size: 0.9rem; align-self: center; color: var(--text-muted);">Page 1</span>
+  <button id="next-page-btn" class="btn btn-secondary btn-sm" disabled>Next &rarr;</button>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/venues.js"></script>
+{% endblock %}
+

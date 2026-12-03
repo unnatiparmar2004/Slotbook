@@ -1,0 +1,1 @@
+# slotbook.settings package

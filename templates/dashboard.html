@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Owner Dashboard - SlotBook{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+  <div>
+    <h1 style="font-size: 1.85rem; font-weight: 700;">Owner Dashboard</h1>
+    <p style="color: var(--text-muted);">Manage your facilities, configure availability slots, and review reservations.</p>
+  </div>
+  <button id="open-add-venue-btn" class="btn btn-primary">+ Add New Venue</button>
+</div>
+
+<div id="dashboard-alert" class="alert alert-danger" style="display: none;"></div>
+
+<!-- Venues Owned -->
+<div class="card">
+  <h2 class="card-title">My Venues</h2>
+  <div id="venues-loading" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+    Loading venues...
+  </div>
+  <div id="venues-empty" style="text-align: center; padding: 2rem; color: var(--text-muted); display: none;">
+    You haven't listed any venues yet. Click "Add New Venue" to list your first turf or clinic.
+  </div>
+  <div id="owner-venues-list" class="venues-grid" style="margin-top: 1rem;"></div>
+</div>
+
+<!-- Modal: Add Venue -->
+<div id="add-venue-modal" class="modal-overlay">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 style="font-size: 1.25rem; font-weight: 700;">Add New Venue</h3>
+      <button id="close-add-venue-btn" class="btn btn-secondary btn-sm">&times;</button>
+    </div>
+    <form id="add-venue-form">
+      <div class="form-group">
+        <label class="form-label" for="new-venue-name">Venue Name</label>
+        <input type="text" id="new-venue-name" class="form-control" required placeholder="e.g. Apex Football Turf">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="new-venue-category">Category</label>
+        <input type="text" id="new-venue-category" class="form-control" required placeholder="Turf, Clinic, Salon">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="new-venue-location">Location / Address</label>
+        <input type="text" id="new-venue-location" class="form-control" required placeholder="e.g. Sector 5, Ring Road">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="new-venue-price">Slot Rate (₹)</label>
+        <input type="number" id="new-venue-price" class="form-control" required min="0" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="new-venue-description">Description</label>
+        <textarea id="new-venue-description" class="form-control" rows="3"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Create Venue</button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Add Slot -->
+<div id="add-slot-modal" class="modal-overlay">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 style="font-size: 1.25rem; font-weight: 700;">Add Slot</h3>
+      <button id="close-add-slot-btn" class="btn btn-secondary btn-sm">&times;</button>
+    </div>
+    <form id="add-slot-form">
+      <input type="hidden" id="slot-modal-venue-id">
+      <div class="form-group">
+        <label class="form-label" for="new-slot-start">Start Time</label>
+        <input type="datetime-local" id="new-slot-start" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="new-slot-end">End Time</label>
+        <input type="datetime-local" id="new-slot-end" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="new-slot-price">Price (₹)</label>
+        <input type="number" id="new-slot-price" class="form-control" required min="0" step="0.01">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Save Slot</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/owner_dashboard.js"></script>
+{% endblock %}
+

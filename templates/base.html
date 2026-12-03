@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}SlotBook - Venue Booking Platform{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <header>
+    <nav class="navbar">
+      <a href="/" class="brand">
+        <span class="brand-dot"></span>
+        SlotBook
+      </a>
+      <ul class="nav-links">
+        <li><a href="/">Venues</a></li>
+        <li class="customer-only auth-only"><a href="/my-bookings/">My Bookings</a></li>
+        <li class="owner-only auth-only"><a href="/dashboard/">Owner Dashboard</a></li>
+        <li class="guest-only"><a href="/login/">Log in</a></li>
+        <li class="guest-only"><a href="/register/">Sign up</a></li>
+        <li class="auth-only"><span id="nav-user-badge" class="user-badge"></span></li>
+        <li class="auth-only"><a href="#" id="nav-logout-btn">Log out</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="global-alert-container"></div>
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>
+

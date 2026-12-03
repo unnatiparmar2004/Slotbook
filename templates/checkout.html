@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout - SlotBook{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 2rem auto;">
+  <!-- Countdown Timer Banner -->
+  <div class="countdown-box">
+    <div style="font-size: 0.9rem; font-weight: 600; color: #b45309; text-transform: uppercase;">
+      Slot Held Temporarily
+    </div>
+    <div id="countdown-display" class="countdown-timer">10:00</div>
+    <div id="countdown-subtext" style="font-size: 0.85rem; color: #92400e;">
+      Complete payment before timer expires to confirm your reservation.
+    </div>
+  </div>
+
+  <div id="checkout-alert" class="alert alert-danger" style="display: none;"></div>
+
+  <!-- Booking Summary Card -->
+  <div class="card">
+    <h2 class="card-title">Order Summary</h2>
+
+    <div style="display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border-color);">
+      <span style="color: var(--text-muted);">Venue:</span>
+      <span id="summary-venue" style="font-weight: 600;">-</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border-color);">
+      <span style="color: var(--text-muted);">Slot Time:</span>
+      <span id="summary-time" style="font-weight: 600;">-</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border-color);">
+      <span style="color: var(--text-muted);">Status:</span>
+      <span id="summary-status" class="badge badge-pending">PENDING</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; padding: 1rem 0; font-size: 1.15rem; font-weight: 700;">
+      <span>Total Amount:</span>
+      <span id="summary-price">₹-</span>
+    </div>
+
+    <div style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+      <button id="pay-now-btn" class="btn btn-primary" style="padding: 0.85rem; font-size: 1rem;">
+        💳 Pay Now with Razorpay
+      </button>
+      <button id="cancel-hold-btn" class="btn btn-secondary">
+        Cancel Hold
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="checkout-meta" data-booking-id="{{ booking_id }}"></div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Razorpay Checkout JS SDK -->
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="/static/js/checkout.js"></script>
+{% endblock %}
+
