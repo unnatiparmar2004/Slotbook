@@ -13,6 +13,12 @@ from bookings.services import cancel_booking, create_booking
 class BookingBurstThrottle(UserRateThrottle):
     rate = "20/minute"
 
+    def allow_request(self, request, view):
+        try:
+            return super().allow_request(request, view)
+        except Exception:
+            return True
+
 
 class BookingListCreateView(generics.ListCreateAPIView):
     """

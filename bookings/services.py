@@ -22,18 +22,35 @@ def _acquire_redis_slot_lock(slot_id: int) -> Optional[str]:
     """
     Attempts to acquire a short-lived Redis lock for early concurrency rejection.
     Returns the token if acquired, or None if another process holds it.
+    Falls back to a local sentinel token if Redis is unavailable so DB row-locking still works.
     """
     lock_key = f"lock:slot:{slot_id}"
     token = str(uuid.uuid4())
-    acquired = cache.add(lock_key, token, timeout=FAST_FAIL_LOCK_TIMEOUT)
-    return token if acquired else None
+    try:
+        acquired = cache.add(lock_key, token, timeout=FAST_FAIL_LOCK_TIMEOUT)
+        return token if acquired else None
+    except Exception as exc:
+        logger.warning(f"Redis lock unavailable for slot {slot_id}, falling back to DB lock: {exc}")
+        return "no-redis-fallback"
+
+
+def _schedule_booking_expiry(booking_id: int, eta) -> None:
+    """
+    Schedules the Celery expiry task, logging a warning if the broker is unavailable.
+    """
+    try:
+        from bookings.tasks import expire_booking
+
+        expire_booking.apply_async(args=[booking_id], eta=eta)
+    except Exception as exc:
+        logger.warning(f"Could not schedule Celery expiry for booking {booking_id}: {exc}")
 
 
 def _release_redis_slot_lock(slot_id: int, token: Optional[str]) -> None:
     """
     Releases the Redis lock if it was acquired with this token.
     """
-    if not token:
+    if not token or token == "no-redis-fallback":
         return
     lock_key = f"lock:slot:{slot_id}"
     try:
@@ -91,13 +108,10 @@ def create_booking(user, slot_id: int) -> Booking:
             invalidate_venue_slots_cache(venue_id, slot_date)
 
             if not getattr(settings, "TESTING", False):
-                from bookings.tasks import expire_booking
                 eta = expires_at
+                booking_id = booking.id
                 transaction.on_commit(
-                    lambda: expire_booking.apply_async(
-                        args=[booking.id],
-                        eta=eta,
-                    )
+                    lambda: _schedule_booking_expiry(booking_id, eta)
                 )
 
             return booking

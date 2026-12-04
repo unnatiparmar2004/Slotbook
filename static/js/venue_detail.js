@@ -57,7 +57,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       const res = await SlotBookAPI.request(`/api/venues/${venueId}/slots/?date=${selectedDate}`);
-      if (!res.ok) return;
+      if (!res.ok) {
+        loading.style.display = "none";
+        let errMsg = `Failed to load slots (HTTP ${res.status}).`;
+        try {
+          const errData = await res.json();
+          errMsg = errData.detail || errData.date || errMsg;
+        } catch (_) {}
+        showAlert(errMsg);
+        return;
+      }
 
       const data = await res.json();
       const slots = data.results || (Array.isArray(data) ? data : []);
@@ -74,6 +83,8 @@ document.addEventListener("DOMContentLoaded", () => {
       renderSlots(slots);
     } catch (err) {
       console.error("Polling error:", err);
+      loading.style.display = "none";
+      showAlert("Unable to fetch slots. Please check if the server is running.");
     }
   }
 
