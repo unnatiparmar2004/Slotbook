@@ -11,3 +11,27 @@ staticfiles/
 .vscode/
 .pytest_cache/
 .ruff_cache/
+# Environment
+.env
+
+# Python
+*.pyc
+__pycache__/
+
+# Testing
+.coverage
+.coverage.*
+.pytest_cache/
+
+# Celery
+celerybeat-schedule
+celerybeat-schedule.*
+
+# IDE
+.vscode/
+.idea/
+
+# Virtual Environment
+venv/
+.venv/
+env/
