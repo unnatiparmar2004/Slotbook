@@ -63,7 +63,7 @@ flowchart TD
     Redis -->|Deliver Tasks| Worker
     Worker -->|Release Expired Holds| Postgres
     Beat -->|Sweep Stale Holds Every Min| Redis
-    Razorpay -->|Webhook (payment.captured)| Web
+    Razorpay -->|"Webhook: payment.captured"| Web
 ```
 
 ---
