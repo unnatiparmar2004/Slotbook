@@ -248,11 +248,3 @@ ruff check .
 - **Live Updates**: Live availability updates currently use client-side interval polling (every 5 seconds) rather than WebSockets / Django Channels.
 
 ---
-
-## 🔗 Project Links
-
-- **GitHub Repository**: `[https://github.com/yourusername/slotbook](https://github.com/yourusername/slotbook)` *(placeholder)*
-- **Live Deployment Demo**: `[https://slotbook.demo.app](https://slotbook.demo.app)` *(placeholder)*
-- **API Swagger Documentation**: [http://localhost:8000/api/docs/](http://localhost:8000/api/docs/)
-- **Screenshots**: *([docs/screenshots/venue_detail.png](docs/screenshots/venue_detail.png) placeholder)*
-
