@@ -56,10 +56,10 @@ flowchart TD
     Razorpay["Razorpay Gateway"]
 
     Client -->|HTTP / JWT| Web
-    Web -->|1. Fast-fail Lock (SET NX)| Redis
-    Web -->|2. Row Lock (select_for_update)| Postgres
-    Web -->|Cache Queries / Invalidate| Redis
-    Web -->|Schedule Expiry (on_commit)| Redis
+    Web -->|"1. Fast-fail Lock: SET NX"| Redis  
+    Web -->|"2. Row Lock: select_for_update"| Postgres
+    Web -->|"Cache Queries / Invalidate"| Redis
+    Web -->|"Schedule Expiry: on_commit"| Redis
     Redis -->|Deliver Tasks| Worker
     Worker -->|Release Expired Holds| Postgres
     Beat -->|Sweep Stale Holds Every Min| Redis
