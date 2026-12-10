@@ -161,3 +161,287 @@ def process_razorpay_webhook(event_id: str, payload: dict) -> Dict[str, Any]:
                 return {"status": "marked_for_refund", "booking_id": booking.id}
 
         return {"status": "ignored", "event_type": event_type}
+
+
+# ---------------------------------------------------------------------------
+# Internal Mock Payment Gateway Services
+# ---------------------------------------------------------------------------
+
+import uuid
+from decimal import Decimal, InvalidOperation
+from payments.models import PaymentMethod
+
+
+def generate_booking_reference(booking: Booking) -> str:
+    """Return a deterministic, human-readable booking reference."""
+    return f"SB-{booking.created_at.strftime('%Y%m%d')}-{booking.id:05d}"
+
+
+def generate_transaction_id() -> str:
+    """Generate a unique mock transaction reference for each payment attempt."""
+    return f"TXN-DEMO-{uuid.uuid4().hex[:12].upper()}"
+
+
+def _expire_booking_if_needed(booking: Booking) -> bool:
+    """
+    Backend-side expiry check. If a PENDING booking has passed expires_at,
+    mark it EXPIRED and release its slot back to AVAILABLE.
+    Returns True if the booking was expired.
+    """
+    if booking.status == BookingStatus.PENDING and booking.expires_at <= timezone.now():
+        booking.status = BookingStatus.EXPIRED
+        booking.save(update_fields=["status", "updated_at"])
+
+        slot = booking.slot
+        if slot.status == SlotStatus.HELD:
+            slot.status = SlotStatus.AVAILABLE
+            slot.save(update_fields=["status", "updated_at"])
+
+        invalidate_venue_slots_cache(slot.venue_id, slot.start_time.date())
+        return True
+    return False
+
+
+def initiate_mock_payment(user, booking_id: int) -> Dict[str, Any]:
+    """
+    Validates a booking for mock checkout and returns server-computed summary details.
+    Never trusts frontend-submitted prices.
+    """
+    with transaction.atomic():
+        try:
+            booking = (
+                Booking.objects.select_for_update()
+                .select_related("slot", "slot__venue", "user")
+                .get(pk=booking_id)
+            )
+        except Booking.DoesNotExist as exc:
+            raise ValidationError({"booking_id": "Booking does not exist."}) from exc
+
+        if booking.user != user and not user.is_staff:
+            raise PermissionDenied("You can only pay for your own bookings.")
+
+        if _expire_booking_if_needed(booking):
+            raise ValidationError({"booking": "This booking hold has expired. Please select another slot."})
+
+        if booking.status != BookingStatus.PENDING:
+            raise ValidationError({"booking": f"Cannot initiate payment for booking with status '{booking.status}'."})
+
+        if Payment.objects.filter(
+            booking=booking,
+            status__in=[PaymentStatus.SUCCESS, PaymentStatus.CAPTURED],
+        ).exists():
+            raise ValidationError({"booking": "This booking has already been paid."})
+
+        amount = booking.slot.price
+        return {
+            "booking_id": booking.id,
+            "booking_reference": generate_booking_reference(booking),
+            "venue_id": booking.slot.venue_id,
+            "venue_name": booking.slot.venue.name,
+            "venue_location": booking.slot.venue.location,
+            "slot_start": booking.slot.start_time.isoformat(),
+            "slot_end": booking.slot.end_time.isoformat(),
+            "customer_name": booking.user.get_full_name() or booking.user.username,
+            "customer_email": booking.user.email,
+            "amount": str(amount),
+            "currency": "INR",
+            "status": booking.status,
+            "expires_at": booking.expires_at.isoformat(),
+            "demo_notice": "DEMO PAYMENT – NO REAL MONEY WILL BE CHARGED",
+        }
+
+
+def process_mock_payment(
+    user,
+    booking_id: int,
+    payment_method: str,
+    simulate_outcome: str = "SUCCESS",
+    submitted_amount=None,
+) -> Dict[str, Any]:
+    """
+    Processes a simulated payment atomically with row-level locking.
+    - Validates ownership, booking status, expiry, and optional submitted_amount.
+    - Prevents duplicate successful payments.
+    - Records every attempt (SUCCESS or FAILED) with a unique transaction_id.
+    """
+    if payment_method not in PaymentMethod.values:
+        raise ValidationError({"payment_method": f"Invalid payment method '{payment_method}'."})
+
+    outcome = (simulate_outcome or "SUCCESS").upper()
+    if outcome not in ("SUCCESS", "FAILED"):
+        raise ValidationError({"simulate_outcome": "Outcome must be 'SUCCESS' or 'FAILED'."})
+
+    with transaction.atomic():
+        try:
+            booking = (
+                Booking.objects.select_for_update()
+                .select_related("slot", "slot__venue", "user")
+                .get(pk=booking_id)
+            )
+        except Booking.DoesNotExist as exc:
+            raise ValidationError({"booking_id": "Booking does not exist."}) from exc
+
+        if booking.user != user and not user.is_staff:
+            raise PermissionDenied("You can only pay for your own bookings.")
+
+        if _expire_booking_if_needed(booking):
+            raise ValidationError({"booking": "This booking hold has expired. Payment rejected."})
+
+        if booking.status in (BookingStatus.CONFIRMED,):
+            raise ValidationError({"booking": "This booking is already confirmed and paid."})
+
+        if booking.status != BookingStatus.PENDING:
+            raise ValidationError({"booking": f"Cannot pay for booking with status '{booking.status}'."})
+
+        if Payment.objects.filter(
+            booking=booking,
+            status__in=[PaymentStatus.SUCCESS, PaymentStatus.CAPTURED],
+        ).exists():
+            raise ValidationError({"booking": "Duplicate payment prevented: booking is already paid."})
+
+        expected_amount = booking.slot.price
+        if submitted_amount is not None:
+            try:
+                parsed_amount = Decimal(str(submitted_amount))
+            except (InvalidOperation, ValueError) as exc:
+                raise ValidationError({"amount": "Invalid payment amount format."}) from exc
+            if parsed_amount != expected_amount:
+                raise ValidationError({"amount": "Payment amount mismatch. Please refresh and try again."})
+
+        txn_id = generate_transaction_id()
+        now = timezone.now()
+
+        if outcome == "SUCCESS":
+            payment = Payment.objects.create(
+                user=booking.user,
+                booking=booking,
+                transaction_id=txn_id,
+                provider_payment_id=txn_id,
+                provider_order_id=f"MOCK-ORD-{booking.id}",
+                amount=expected_amount,
+                currency="INR",
+                payment_method=payment_method,
+                status=PaymentStatus.SUCCESS,
+                paid_at=now,
+            )
+
+            booking.status = BookingStatus.CONFIRMED
+            booking.save(update_fields=["status", "updated_at"])
+
+            slot = booking.slot
+            slot.status = SlotStatus.BOOKED
+            slot.save(update_fields=["status", "updated_at"])
+
+            invalidate_venue_slots_cache(slot.venue_id, slot.start_time.date())
+            logger.info(f"Mock payment {txn_id} succeeded for Booking #{booking.id}")
+
+            return {
+                "status": PaymentStatus.SUCCESS,
+                "booking_status": booking.status,
+                "booking_id": booking.id,
+                "booking_reference": generate_booking_reference(booking),
+                "transaction_id": payment.transaction_id,
+                "amount": str(payment.amount),
+                "currency": payment.currency,
+                "payment_method": payment.payment_method,
+                "paid_at": payment.paid_at.isoformat(),
+                "message": "Simulated payment successful! Your booking is confirmed.",
+            }
+
+        # Simulated failure: record failed attempt, keep booking PENDING so user can retry
+        payment = Payment.objects.create(
+            user=booking.user,
+            booking=booking,
+            transaction_id=txn_id,
+            provider_payment_id=txn_id,
+            provider_order_id=f"MOCK-ORD-{booking.id}",
+            amount=expected_amount,
+            currency="INR",
+            payment_method=payment_method,
+            status=PaymentStatus.FAILED,
+            failure_reason="Simulated payment failure (Demo Mode).",
+        )
+        logger.info(f"Mock payment {txn_id} failed (simulated) for Booking #{booking.id}")
+
+        return {
+            "status": PaymentStatus.FAILED,
+            "booking_status": booking.status,
+            "booking_id": booking.id,
+            "booking_reference": generate_booking_reference(booking),
+            "transaction_id": payment.transaction_id,
+            "amount": str(payment.amount),
+            "currency": payment.currency,
+            "payment_method": payment.payment_method,
+            "message": "Simulated payment failed. You can retry while your slot hold is active.",
+        }
+
+
+def get_payment_history(user):
+    """Return all payment attempts for the authenticated user."""
+    payments = (
+        Payment.objects.filter(booking__user=user)
+        .select_related("booking", "booking__slot", "booking__slot__venue")
+        .order_by("-created_at")
+    )
+    return [
+        {
+            "id": p.id,
+            "transaction_id": p.transaction_id or p.provider_payment_id,
+            "booking_id": p.booking_id,
+            "booking_reference": generate_booking_reference(p.booking),
+            "venue_name": p.booking.slot.venue.name,
+            "slot_start": p.booking.slot.start_time.isoformat(),
+            "amount": str(p.amount),
+            "currency": p.currency,
+            "payment_method": p.payment_method or "N/A",
+            "status": p.status,
+            "failure_reason": p.failure_reason,
+            "paid_at": p.paid_at.isoformat() if p.paid_at else None,
+            "created_at": p.created_at.isoformat(),
+        }
+        for p in payments
+    ]
+
+
+def get_booking_receipt(user, booking_id: int) -> Dict[str, Any]:
+    """Return receipt data for a confirmed booking owned by the user."""
+    try:
+        booking = (
+            Booking.objects.select_related("slot", "slot__venue", "user")
+            .get(pk=booking_id)
+        )
+    except Booking.DoesNotExist as exc:
+        raise ValidationError({"booking_id": "Booking does not exist."}) from exc
+
+    if booking.user != user and not user.is_staff:
+        raise PermissionDenied("You can only view receipts for your own bookings.")
+
+    payment = (
+        Payment.objects.filter(
+            booking=booking,
+            status__in=[PaymentStatus.SUCCESS, PaymentStatus.CAPTURED],
+        )
+        .order_by("-paid_at", "-created_at")
+        .first()
+    )
+    if not payment or booking.status != BookingStatus.CONFIRMED:
+        raise ValidationError({"booking": "Receipt is only available for confirmed, paid bookings."})
+
+    return {
+        "receipt_number": f"RCPT-{booking.id:05d}",
+        "booking_id": booking.id,
+        "booking_reference": generate_booking_reference(booking),
+        "transaction_id": payment.transaction_id or payment.provider_payment_id,
+        "venue_name": booking.slot.venue.name,
+        "venue_location": booking.slot.venue.location,
+        "slot_start": booking.slot.start_time.isoformat(),
+        "slot_end": booking.slot.end_time.isoformat(),
+        "customer_name": booking.user.get_full_name() or booking.user.username,
+        "customer_email": booking.user.email,
+        "amount": str(payment.amount),
+        "currency": payment.currency,
+        "payment_method": payment.payment_method or "DEMO",
+        "payment_status": payment.status,
+        "paid_at": (payment.paid_at or payment.updated_at).isoformat(),
+        "demo_notice": "SIMULATED PAYMENT RECEIPT – NOT AN ACTUAL FINANCIAL RECEIPT",
+    }
