@@ -248,3 +248,30 @@ ruff check .
 - **Live Updates**: Live availability updates currently use client-side interval polling (every 5 seconds) rather than WebSockets / Django Channels.
 
 ---
+
+
+---
+
+## Internal Mock Payment System (Demo Mode)
+
+> **Notice:** SlotBook uses an **internal simulated payment gateway** (`DEMO PAYMENT – NO REAL MONEY WILL BE CHARGED`). No third-party payment provider (Razorpay, Stripe, Cashfree), API keys, or real financial transactions are used.
+
+### Booking & Payment Workflow
+1. **Slot Selection & Hold**: Selecting a slot creates a `PENDING` booking with a 10-minute hold (`expires_at`) and marks the slot `HELD`.
+2. **Checkout (`/checkout/<booking_id>/`)**: Displays booking reference, venue, slot time, customer details, server-computed amount, and a 10-minute countdown timer.
+3. **Simulated Payment**: Users choose a simulated method (`UPI`, `CARD`, `NET_BANKING`, `WALLET`) and a deterministic outcome (`Simulate Success` or `Simulate Failure`).
+4. **Backend Processing (`POST /api/payments/mock/process/`)**:
+   - Validates booking ownership, `PENDING` status, non-expiry, and amount.
+   - Uses `transaction.atomic()` + `select_for_update()` and a database `UniqueConstraint` to prevent duplicate successful payments.
+   - **On `SUCCESS`**: Creates a `Payment` record (`SUCCESS`), sets `Booking.status = CONFIRMED`, sets `Slot.status = BOOKED`, and invalidates slot cache.
+   - **On `FAILED`**: Creates a `Payment` record (`FAILED`) and keeps `Booking.status = PENDING` so the user can retry while the hold is active.
+5. **Payment History & Receipt**:
+   - View all attempts at `/payment-history/` (`GET /api/payments/history/`).
+   - View/print/download simulated receipts at `/receipt/<booking_id>/` (`GET /api/payments/receipt/<booking_id>/download/`).
+
+### Running Migrations & Tests
+```bash
+python manage.py makemigrations payments
+python manage.py migrate
+pytest payments/tests.py
+```

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Booking Receipt - SlotBook{% endblock %}
+
+{% block content %}
+<div style="max-width: 680px; margin: 2rem auto;">
+  <div id="receipt-alert" class="alert alert-danger" style="display: none;"></div>
+
+  <div class="card" id="receipt-card" style="padding: 2rem;">
+    <div style="text-align: center; border-bottom: 2px dashed var(--border-color); padding-bottom: 1.25rem; margin-bottom: 1.5rem;">
+      <div style="font-size: 0.8rem; font-weight: 700; color: #1e40af; background: #eff6ff; display: inline-block; padding: 0.3rem 0.75rem; border-radius: 999px; margin-bottom: 0.75rem;">
+        SIMULATED PAYMENT RECEIPT – NOT AN ACTUAL FINANCIAL RECEIPT
+      </div>
+      <h1 style="font-size: 1.6rem; font-weight: 700; margin: 0;">SlotBook Payment Receipt</h1>
+      <p id="rcpt-number" style="color: var(--text-muted); font-family: monospace; margin-top: 0.25rem;">-</p>
+    </div>
+
+    <div style="display: grid; gap: 0.75rem; font-size: 0.95rem;">
+      <div style="display: flex; justify-content: space-between;">
+        <span style="color: var(--text-muted);">Booking Reference:</span>
+        <strong id="rcpt-booking-ref" style="font-family: monospace;">-</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span style="color: var(--text-muted);">Transaction ID:</span>
+        <strong id="rcpt-txn-id" style="font-family: monospace;">-</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span style="color: var(--text-muted);">Customer:</span>
+        <strong id="rcpt-customer">-</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span style="color: var(--text-muted);">Venue:</span>
+        <strong id="rcpt-venue">-</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span style="color: var(--text-muted);">Slot Time:</span>
+        <strong id="rcpt-slot">-</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span style="color: var(--text-muted);">Payment Method:</span>
+        <strong id="rcpt-method">-</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span style="color: var(--text-muted);">Paid At:</span>
+        <strong id="rcpt-paid-at">-</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between; border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 0.5rem; font-size: 1.2rem;">
+        <span>Total Paid:</span>
+        <strong id="rcpt-amount" style="color: #15803d;">₹-</strong>
+      </div>
+    </div>
+
+    <div style="margin-top: 2rem; display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+      <button onclick="window.print()" class="btn btn-secondary">🖨️ Print Receipt</button>
+      <a id="rcpt-download-btn" href="#" class="btn btn-primary">⬇️ Download Receipt</a>
+      <a href="/my-bookings/" class="btn btn-secondary">Back to My Bookings</a>
+    </div>
+  </div>
+</div>
+
+<div id="receipt-meta" data-booking-id="{{ booking_id }}"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/receipt.js"></script>
+{% endblock %}

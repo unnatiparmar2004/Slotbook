@@ -28,3 +28,11 @@ def my_bookings_page(request):
 def dashboard_page(request):
     return render(request, "dashboard.html")
 
+
+def payment_history_page(request):
+    return render(request, "payment_history.html")
+
+
+def receipt_page(request, booking_id: int):
+    return render(request, "receipt.html", {"booking_id": booking_id})
+

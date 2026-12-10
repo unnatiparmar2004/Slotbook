@@ -235,3 +235,197 @@ class TestRazorpayWebhookAndPayments:
         payment = Payment.objects.get(provider_payment_id=payment_id)
         assert payment.status == PaymentStatus.REFUNDED
 
+
+@pytest.mark.django_db(transaction=True)
+class TestMockPaymentSystem:
+    def setup_method(self):
+        self.client = APIClient()
+        self.owner = User.objects.create_user(
+            username="mock_owner",
+            password="Password123!",
+            role=UserRole.OWNER,
+        )
+        self.customer = User.objects.create_user(
+            username="mock_customer",
+            email="mock@example.com",
+            password="Password123!",
+            role=UserRole.CUSTOMER,
+        )
+        self.other_customer = User.objects.create_user(
+            username="mock_other",
+            password="Password123!",
+            role=UserRole.CUSTOMER,
+        )
+        self.venue = Venue.objects.create(
+            owner=self.owner,
+            name="Mock Arena",
+            location="Downtown",
+            price_per_slot=Decimal("1200.00"),
+        )
+        start = timezone.now() + timedelta(days=2)
+        self.slot = Slot.objects.create(
+            venue=self.venue,
+            start_time=start,
+            end_time=start + timedelta(hours=1),
+            price=Decimal("1200.00"),
+            status=SlotStatus.HELD,
+        )
+        self.booking = Booking.objects.create(
+            user=self.customer,
+            slot=self.slot,
+            status=BookingStatus.PENDING,
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+
+    def test_1_successful_payment(self):
+        self.client.force_authenticate(user=self.customer)
+        res = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "UPI", "simulate_outcome": "SUCCESS"},
+            format="json",
+        )
+        assert res.status_code == status.HTTP_200_OK
+        assert res.data["status"] == PaymentStatus.SUCCESS
+        self.booking.refresh_from_db()
+        self.slot.refresh_from_db()
+        assert self.booking.status == BookingStatus.CONFIRMED
+        assert self.slot.status == SlotStatus.BOOKED
+
+    def test_2_failed_payment_keeps_booking_unconfirmed(self):
+        self.client.force_authenticate(user=self.customer)
+        res = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "CARD", "simulate_outcome": "FAILED"},
+            format="json",
+        )
+        assert res.status_code == status.HTTP_402_PAYMENT_REQUIRED
+        assert res.data["status"] == PaymentStatus.FAILED
+        self.booking.refresh_from_db()
+        self.slot.refresh_from_db()
+        assert self.booking.status == BookingStatus.PENDING
+        assert self.slot.status == SlotStatus.HELD
+
+    def test_3_retry_after_failure_creates_new_transaction(self):
+        self.client.force_authenticate(user=self.customer)
+        res1 = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "UPI", "simulate_outcome": "FAILED"},
+            format="json",
+        )
+        res2 = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "CARD", "simulate_outcome": "SUCCESS"},
+            format="json",
+        )
+        assert res1.status_code == status.HTTP_402_PAYMENT_REQUIRED
+        assert res2.status_code == status.HTTP_200_OK
+        assert res1.data["transaction_id"] != res2.data["transaction_id"]
+        assert Payment.objects.filter(booking=self.booking).count() == 2
+
+    def test_4_and_11_duplicate_payment_prevented(self):
+        self.client.force_authenticate(user=self.customer)
+        res1 = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "UPI", "simulate_outcome": "SUCCESS"},
+            format="json",
+        )
+        assert res1.status_code == status.HTTP_200_OK
+        res2 = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "UPI", "simulate_outcome": "SUCCESS"},
+            format="json",
+        )
+        assert res2.status_code == status.HTTP_400_BAD_REQUEST
+        assert Payment.objects.filter(booking=self.booking, status=PaymentStatus.SUCCESS).count() == 1
+
+    def test_5_expired_booking_rejected_and_slot_released(self):
+        self.booking.expires_at = timezone.now() - timedelta(minutes=1)
+        self.booking.save()
+        self.client.force_authenticate(user=self.customer)
+        res = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "UPI", "simulate_outcome": "SUCCESS"},
+            format="json",
+        )
+        assert res.status_code == status.HTTP_400_BAD_REQUEST
+        self.booking.refresh_from_db()
+        self.slot.refresh_from_db()
+        assert self.booking.status == BookingStatus.EXPIRED
+        assert self.slot.status == SlotStatus.AVAILABLE
+
+    def test_6_invalid_booking_id(self):
+        self.client.force_authenticate(user=self.customer)
+        res = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": 999999, "payment_method": "UPI", "simulate_outcome": "SUCCESS"},
+            format="json",
+        )
+        assert res.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_7_unauthorized_payment_denied(self):
+        self.client.force_authenticate(user=self.other_customer)
+        res = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "UPI", "simulate_outcome": "SUCCESS"},
+            format="json",
+        )
+        assert res.status_code == status.HTTP_403_FORBIDDEN
+
+    def test_8_incorrect_amount_rejected(self):
+        self.client.force_authenticate(user=self.customer)
+        res = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "UPI", "simulate_outcome": "SUCCESS", "amount": "1.00"},
+            format="json",
+        )
+        assert res.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_9_two_users_booking_same_slot(self):
+        start2 = timezone.now() + timedelta(days=3)
+        open_slot = Slot.objects.create(
+            venue=self.venue,
+            start_time=start2,
+            end_time=start2 + timedelta(hours=1),
+            price=Decimal("1200.00"),
+            status=SlotStatus.AVAILABLE,
+        )
+        self.client.force_authenticate(user=self.customer)
+        r1 = self.client.post("/api/bookings/", {"slot_id": open_slot.id}, format="json")
+        assert r1.status_code == status.HTTP_201_CREATED
+
+        self.client.force_authenticate(user=self.other_customer)
+        r2 = self.client.post("/api/bookings/", {"slot_id": open_slot.id}, format="json")
+        assert r2.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_10_payment_history_stores_all_attempts(self):
+        self.client.force_authenticate(user=self.customer)
+        self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "WALLET", "simulate_outcome": "FAILED"},
+            format="json",
+        )
+        self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "NET_BANKING", "simulate_outcome": "SUCCESS"},
+            format="json",
+        )
+        hist = self.client.get("/api/payments/history/")
+        assert hist.status_code == status.HTTP_200_OK
+        assert len(hist.data["results"]) == 2
+
+    def test_12_retry_after_expiry_rejected(self):
+        self.client.force_authenticate(user=self.customer)
+        self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "UPI", "simulate_outcome": "FAILED"},
+            format="json",
+        )
+        self.booking.expires_at = timezone.now() - timedelta(seconds=5)
+        self.booking.save()
+        res = self.client.post(
+            "/api/payments/mock/process/",
+            {"booking_id": self.booking.id, "payment_method": "UPI", "simulate_outcome": "SUCCESS"},
+            format="json",
+        )
+        assert res.status_code == status.HTTP_400_BAD_REQUEST
+

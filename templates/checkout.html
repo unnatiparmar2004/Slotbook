@@ -1,54 +1,173 @@
 {% extends "base.html" %}
 
-{% block title %}Checkout - SlotBook{% endblock %}
+{% block title %}Checkout & Demo Payment - SlotBook{% endblock %}
 
 {% block content %}
-<div style="max-width: 600px; margin: 2rem auto;">
+<div style="max-width: 720px; margin: 2rem auto;">
+  <!-- Demo Payment Notice Banner -->
+  <div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 0.85rem 1.25rem; border-radius: 10px; margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.9rem; font-weight: 600;">
+    <span>🛡️ DEMO PAYMENT – NO REAL MONEY WILL BE CHARGED</span>
+    <span style="font-size: 0.8rem; font-weight: 500; color: #3b82f6;">Internal Simulated Gateway</span>
+  </div>
+
   <!-- Countdown Timer Banner -->
-  <div class="countdown-box">
+  <div class="countdown-box" id="countdown-box">
     <div style="font-size: 0.9rem; font-weight: 600; color: #b45309; text-transform: uppercase;">
       Slot Held Temporarily
     </div>
     <div id="countdown-display" class="countdown-timer">10:00</div>
     <div id="countdown-subtext" style="font-size: 0.85rem; color: #92400e;">
-      Complete payment before timer expires to confirm your reservation.
+      Complete simulated payment before timer expires to confirm your reservation.
     </div>
   </div>
 
   <div id="checkout-alert" class="alert alert-danger" style="display: none;"></div>
 
   <!-- Booking Summary Card -->
-  <div class="card">
-    <h2 class="card-title">Order Summary</h2>
+  <div class="card" id="summary-card" style="margin-bottom: 1.5rem;">
+    <h2 class="card-title">Booking Summary</h2>
 
-    <div style="display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border-color);">
+    <div style="display: flex; justify-content: space-between; padding: 0.65rem 0; border-bottom: 1px solid var(--border-color);">
+      <span style="color: var(--text-muted);">Booking Reference:</span>
+      <span id="summary-ref" style="font-weight: 600; font-family: monospace;">-</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; padding: 0.65rem 0; border-bottom: 1px solid var(--border-color);">
       <span style="color: var(--text-muted);">Venue:</span>
       <span id="summary-venue" style="font-weight: 600;">-</span>
     </div>
 
-    <div style="display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border-color);">
+    <div style="display: flex; justify-content: space-between; padding: 0.65rem 0; border-bottom: 1px solid var(--border-color);">
       <span style="color: var(--text-muted);">Slot Time:</span>
       <span id="summary-time" style="font-weight: 600;">-</span>
     </div>
 
-    <div style="display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border-color);">
+    <div style="display: flex; justify-content: space-between; padding: 0.65rem 0; border-bottom: 1px solid var(--border-color);">
+      <span style="color: var(--text-muted);">Customer:</span>
+      <span id="summary-customer" style="font-weight: 600;">-</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; padding: 0.65rem 0; border-bottom: 1px solid var(--border-color);">
       <span style="color: var(--text-muted);">Status:</span>
       <span id="summary-status" class="badge badge-pending">PENDING</span>
     </div>
 
-    <div style="display: flex; justify-content: space-between; padding: 1rem 0; font-size: 1.15rem; font-weight: 700;">
-      <span>Total Amount:</span>
+    <div style="display: flex; justify-content: space-between; padding: 1rem 0 0.25rem; font-size: 1.2rem; font-weight: 700;">
+      <span>Total Payable:</span>
       <span id="summary-price">₹-</span>
     </div>
+  </div>
 
-    <div style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
-      <button id="pay-now-btn" class="btn btn-primary" style="padding: 0.85rem; font-size: 1rem;">
-        💳 Pay Now with Razorpay
+  <!-- Mock Payment Gateway Card -->
+  <div class="card" id="payment-gateway-card">
+    <h2 class="card-title">Select Simulated Payment Method</h2>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin-bottom: 1.25rem;">
+      <label class="payment-method-option" style="border: 2px solid var(--accent); border-radius: 8px; padding: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; font-weight: 600;">
+        <input type="radio" name="payment_method" value="UPI" checked>
+        <span>📱 UPI</span>
+      </label>
+      <label class="payment-method-option" style="border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; font-weight: 600;">
+        <input type="radio" name="payment_method" value="CARD">
+        <span>💳 Card</span>
+      </label>
+      <label class="payment-method-option" style="border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; font-weight: 600;">
+        <input type="radio" name="payment_method" value="NET_BANKING">
+        <span>🏦 Net Banking</span>
+      </label>
+      <label class="payment-method-option" style="border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; font-weight: 600;">
+        <input type="radio" name="payment_method" value="WALLET">
+        <span>👛 Wallet</span>
+      </label>
+    </div>
+
+    <!-- Simulated Method Details -->
+    <div id="method-details-box" style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; margin-bottom: 1.25rem; font-size: 0.9rem;">
+      <div id="method-upi">
+        <label style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Simulated UPI ID</label>
+        <input type="text" class="form-control" value="demo@upi" placeholder="username@upi" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px;">
+      </div>
+      <div id="method-card" style="display: none;">
+        <label style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Simulated Card Number</label>
+        <input type="text" class="form-control" value="4111 •••• •••• 1111" readonly style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; background: #fff;">
+      </div>
+      <div id="method-netbanking" style="display: none;">
+        <label style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Select Demo Bank</label>
+        <select style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px;">
+          <option>Demo National Bank</option>
+          <option>SlotBook Virtual Bank</option>
+        </select>
+      </div>
+      <div id="method-wallet" style="display: none;">
+        <label style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Select Demo Wallet</label>
+        <select style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px;">
+          <option>SlotBook Demo Wallet (Balance: ₹50,000)</option>
+          <option>MockPay Wallet</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Deterministic Simulation Outcome Selector -->
+    <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 1.25rem;">
+      <div style="font-size: 0.85rem; font-weight: 700; color: #92400e; margin-bottom: 0.4rem;">
+        Demo Simulation Outcome:
+      </div>
+      <div style="display: flex; gap: 1.5rem; font-size: 0.9rem;">
+        <label style="cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
+          <input type="radio" name="simulate_outcome" value="SUCCESS" checked>
+          <span>✅ Simulate Success</span>
+        </label>
+        <label style="cursor: pointer; display: flex; align-items: center; gap: 0.4rem;">
+          <input type="radio" name="simulate_outcome" value="FAILED">
+          <span>❌ Simulate Failure</span>
+        </label>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+      <button id="pay-now-btn" class="btn btn-primary" style="padding: 0.9rem; font-size: 1rem;">
+        💳 Pay Now (Demo)
       </button>
       <button id="cancel-hold-btn" class="btn btn-secondary">
         Cancel Hold
       </button>
     </div>
+  </div>
+
+  <!-- Processing Animation State -->
+  <div class="card" id="payment-processing-card" style="display: none; text-align: center; padding: 3rem 1.5rem;">
+    <div style="font-size: 2.5rem; margin-bottom: 1rem;">⏳</div>
+    <h3 style="margin-bottom: 0.5rem;">Processing Simulated Payment...</h3>
+    <p style="color: var(--text-muted);">Please wait while we verify your demo transaction.</p>
+  </div>
+
+  <!-- Payment Success Screen -->
+  <div class="card" id="payment-success-card" style="display: none; text-align: center; padding: 2.5rem 1.5rem; border-top: 4px solid #16a34a;">
+    <div style="font-size: 3rem; margin-bottom: 0.75rem;">✅</div>
+    <h2 style="color: #15803d; margin-bottom: 0.5rem;">Payment Successful!</h2>
+    <p style="color: var(--text-muted); margin-bottom: 1.25rem;">Your booking is now confirmed. (Simulated Payment)</p>
+    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; text-align: left; font-size: 0.9rem;">
+      <div><strong>Transaction ID:</strong> <span id="success-txn-id" style="font-family: monospace;">-</span></div>
+      <div><strong>Booking Reference:</strong> <span id="success-booking-ref" style="font-family: monospace;">-</span></div>
+      <div><strong>Amount Paid:</strong> <span id="success-amount">-</span></div>
+    </div>
+    <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+      <a id="view-receipt-link" href="/my-bookings/" class="btn btn-primary">📄 View Receipt</a>
+      <a href="/my-bookings/" class="btn btn-secondary">My Bookings</a>
+    </div>
+  </div>
+
+  <!-- Payment Failure Screen -->
+  <div class="card" id="payment-failure-card" style="display: none; text-align: center; padding: 2.5rem 1.5rem; border-top: 4px solid #dc2626;">
+    <div style="font-size: 3rem; margin-bottom: 0.75rem;">❌</div>
+    <h2 style="color: #b91c1c; margin-bottom: 0.5rem;">Payment Failed</h2>
+    <p id="failure-message" style="color: var(--text-muted); margin-bottom: 1.25rem;">Your simulated payment failed. Your slot hold is still active if time remains.</p>
+    <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.85rem; margin-bottom: 1.5rem; font-size: 0.85rem;">
+      <strong>Attempt Transaction ID:</strong> <span id="failure-txn-id" style="font-family: monospace;">-</span>
+    </div>
+    <button id="retry-payment-btn" class="btn btn-primary" style="padding: 0.8rem 1.5rem;">
+      🔄 Retry Payment
+    </button>
   </div>
 </div>
 
@@ -56,8 +175,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<!-- Razorpay Checkout JS SDK -->
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script src="/static/js/checkout.js"></script>
 {% endblock %}
-

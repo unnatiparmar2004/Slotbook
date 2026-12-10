@@ -106,3 +106,118 @@ class RazorpayWebhookView(APIView):
 
         result = process_razorpay_webhook(event_id=event_id, payload=payload)
         return Response(result, status=status.HTTP_200_OK)
+
+
+# ---------------------------------------------------------------------------
+# Internal Mock Payment Gateway Views
+# ---------------------------------------------------------------------------
+
+from django.http import HttpResponse
+from payments.services import (
+    get_booking_receipt,
+    get_payment_history,
+    initiate_mock_payment,
+    process_mock_payment,
+)
+
+
+class MockPaymentInitiateView(APIView):
+    """
+    Validate booking and return server-computed checkout summary for mock payment.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def post(self, request, *args, **kwargs):
+        booking_id = request.data.get("booking_id")
+        if not booking_id:
+            return Response(
+                {"booking_id": "This field is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        data = initiate_mock_payment(user=request.user, booking_id=booking_id)
+        return Response(data, status=status.HTTP_200_OK)
+
+
+class MockPaymentProcessView(APIView):
+    """
+    Process a simulated payment (SUCCESS or FAILED) for an active PENDING booking.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def post(self, request, *args, **kwargs):
+        booking_id = request.data.get("booking_id")
+        payment_method = request.data.get("payment_method", "UPI")
+        simulate_outcome = request.data.get("simulate_outcome", "SUCCESS")
+        submitted_amount = request.data.get("amount")
+
+        if not booking_id:
+            return Response(
+                {"booking_id": "This field is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        result = process_mock_payment(
+            user=request.user,
+            booking_id=booking_id,
+            payment_method=payment_method,
+            simulate_outcome=simulate_outcome,
+            submitted_amount=submitted_amount,
+        )
+        http_status = status.HTTP_200_OK if result["status"] == "SUCCESS" else status.HTTP_402_PAYMENT_REQUIRED
+        return Response(result, status=http_status)
+
+
+class PaymentHistoryView(APIView):
+    """
+    Return all payment attempts (SUCCESS, FAILED, etc.) for the logged-in user.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def get(self, request, *args, **kwargs):
+        history = get_payment_history(user=request.user)
+        return Response({"results": history}, status=status.HTTP_200_OK)
+
+
+class BookingReceiptView(APIView):
+    """
+    Return JSON receipt details for a confirmed booking.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def get(self, request, booking_id: int, *args, **kwargs):
+        receipt = get_booking_receipt(user=request.user, booking_id=booking_id)
+        return Response(receipt, status=status.HTTP_200_OK)
+
+
+class BookingReceiptDownloadView(APIView):
+    """
+    Download a simulated payment receipt as a formatted text file.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def get(self, request, booking_id: int, *args, **kwargs):
+        receipt = get_booking_receipt(user=request.user, booking_id=booking_id)
+        lines = [
+            "============================================================",
+            "                    SLOTBOOK PAYMENT RECEIPT                ",
+            "   SIMULATED PAYMENT RECEIPT - NOT AN ACTUAL FINANCIAL      ",
+            "============================================================",
+            f"Receipt Number    : {receipt['receipt_number']}",
+            f"Booking Reference : {receipt['booking_reference']}",
+            f"Transaction ID    : {receipt['transaction_id']}",
+            f"Customer          : {receipt['customer_name']} ({receipt['customer_email']})",
+            f"Venue             : {receipt['venue_name']} - {receipt['venue_location']}",
+            f"Slot Start        : {receipt['slot_start']}",
+            f"Slot End          : {receipt['slot_end']}",
+            f"Payment Method    : {receipt['payment_method']}",
+            f"Amount Paid       : {receipt['currency']} {receipt['amount']}",
+            f"Payment Status    : {receipt['payment_status']}",
+            f"Paid At           : {receipt['paid_at']}",
+            "============================================================",
+            f"Notice: {receipt['demo_notice']}",
+            "============================================================",
+        ]
+        content = "\n".join(lines)
+        response = HttpResponse(content, content_type="text/plain; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="{receipt["receipt_number"]}.txt"'
+        return response

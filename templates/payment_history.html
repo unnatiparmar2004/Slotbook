@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Payment History - SlotBook{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+  <h1 style="font-size: 1.85rem; font-weight: 700;">Payment History</h1>
+  <p style="color: var(--text-muted);">All simulated payment attempts, transaction IDs, and downloadable receipts.</p>
+</div>
+
+<div id="history-alert" class="alert alert-danger" style="display: none;"></div>
+
+<div class="card">
+  <div id="history-loading" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+    Loading payment history...
+  </div>
+
+  <div id="history-empty" style="text-align: center; padding: 2rem; color: var(--text-muted); display: none;">
+    No payment transactions found.
+  </div>
+
+  <div class="table-responsive">
+    <table id="history-table" class="table" style="display: none;">
+      <thead>
+        <tr>
+          <th>Transaction ID</th>
+          <th>Booking Ref</th>
+          <th>Venue</th>
+          <th>Method</th>
+          <th>Amount</th>
+          <th>Date</th>
+          <th>Status</th>
+          <th>Receipt</th>
+        </tr>
+      </thead>
+      <tbody id="history-tbody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/payment_history.js"></script>
+{% endblock %}
